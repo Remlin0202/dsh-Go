@@ -18,7 +18,6 @@ import '../secret_mask.dart';
 import 'message_actions.dart';
 import 'message_selection.dart';
 import 'quote_chip.dart';
-import 'theme_role_tag.dart';
 
 /// 用户消息:**右对齐的软气泡**,比页面深一档,像"按进去"的。
 ///

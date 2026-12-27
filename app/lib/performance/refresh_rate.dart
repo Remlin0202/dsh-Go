@@ -144,6 +144,14 @@ class RefreshRateService {
     _sendMode();
   }
 
+  /// Re-sends the current mode (and active flag in auto mode) after the host
+  /// activity resumes or attaches to a cached engine that started without it.
+  void resync() {
+    if (!_started || _systemDecides) return;
+    _sendMode();
+    if (_mode == RefreshRateMode.auto && _active) _sendActive(true);
+  }
+
   void _onFrame(Duration timeStamp) {
     final passiveFrame = _passiveFrame;
     final pointerMoved = _pointerMoved;

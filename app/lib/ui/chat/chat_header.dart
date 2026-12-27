@@ -19,7 +19,6 @@ import '../../state/sessions_state.dart' show currentSessionProvider;
 import '../agents/header_agents.dart';
 import '../hive/hive_key.dart';
 import '../common/fluid_bits.dart';
-import '../common/progressive_blur.dart';
 import '../common/smooth_size.dart';
 import '../common/status_dot.dart';
 import '../common/text_scramble.dart';
@@ -139,7 +138,6 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
   @override
   void initState() {
     super.initState();
-    ProgressiveBlur.warmUp();
     PaintingBinding.instance.systemFonts.addListener(_fontsChanged);
   }
 
@@ -201,29 +199,7 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                     final occluded = t >= 0.999 ? math.max(0.0, blurOverlap - 1.0) : 0.0;
                     return SizedBox(
                       height: fadeHeight,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          // Align ProgressiveBlur 1:1 with TopFade's visible feather zone
-                          // (+6dp tucked behind the solid status-bar veil) and keep it
-                          // outside Opacity so BackdropFilter samples the chat pass directly.
-                          Positioned(
-                            top: blurTop,
-                            left: 0,
-                            right: 0,
-                            height: blurHeight,
-                            child: ProgressiveBlur(
-                              key: const ValueKey('chat-top-progressive-blur'),
-                              direction: AxisDirection.up,
-                              height: blurHeight,
-                              maxSigma: 8,
-                              intensity: t,
-                              occludedEdge: occluded,
-                            ),
-                          ),
-                          Opacity(opacity: t, child: child),
-                        ],
-                      ),
+                      child: Opacity(opacity: t, child: child),
                     );
                   },
                   child: TopFade(
@@ -374,29 +350,6 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                         backend: widget.backend,
                         style: headerButtonStyle,
                         gap: HeaderTrailingSlot.gap,
-                      ),
-                      SmoothSize(
-                        duration: AppMotion.of(context, AppMotion.quick),
-                        child: widget.onCall == null
-                            ? const SizedBox.shrink()
-                            : Padding(
-                                padding: const EdgeInsets.only(left: HeaderTrailingSlot.gap),
-                                child: SizedBox.square(
-                                  key: const ValueKey('chat-call'),
-                                  dimension: 44,
-                                  child: GlassSurface(
-                                    tier: GlassTier.chrome,
-                                    style: headerButtonStyle,
-                                    circle: true,
-                                    grouped: true,
-                                    onTap: widget.onCall,
-                                    child: Tooltip(
-                                      message: l10n.speechCallTile,
-                                      child: Center(child: Icon(AppIcons.call, size: 21, color: colors.onSurface)),
-                                    ),
-                                  ),
-                                ),
-                              ),
                       ),
                       SmoothSize(
                         duration: AppMotion.of(context, AppMotion.quick),

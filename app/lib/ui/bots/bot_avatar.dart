@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/bots_state.dart';
 import '../common/display_image.dart';
 import '../common/status_dot.dart';
-import '../fx/bot_avatar/bot_avatar.dart' as fx;
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'bot_format.dart';
@@ -39,20 +38,8 @@ class BotAvatar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ref0 = bot.imageRef;
     final photo = ref0 == null ? null : ref.watch(dsBotPhotoProvider((botId: bot.id, ref: ref0))).value;
-    // No photo: a Libraries.dev bot in the Bot's own colour, the same one for
-    // this Bot every time; it hops while the Bot works, so no dot is needed.
-    final Widget fallback = mascot
-        ? fx.BotAvatar(
-            id: bot.id,
-            size: size,
-            color: botInk(context, bot.ink),
-            state: working ? fx.BotAvatarState.working : fx.BotAvatarState.idle,
-            // Glossy plastic: drawn on the first frame; plush fur bakes in the background.
-            shading: fx.BotAvatarShading.plastic,
-            excludeFromSemantics: true,
-          )
-        : BotMonogram(name: bot.name, color: bot.ink, size: size);
-    if (photo == null && mascot) return ExcludeSemantics(child: fallback);
+    final Widget fallback = BotMonogram(name: bot.name, color: bot.ink, size: size);
+    if (photo == null && !working) return ExcludeSemantics(child: fallback);
     final face = photo == null
         ? fallback
         : ClipOval(

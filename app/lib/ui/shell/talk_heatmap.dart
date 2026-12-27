@@ -24,7 +24,6 @@ import 'package:intl/intl.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../performance/refresh_rate.dart';
-import '../../state/talk_backfill.dart';
 import '../../state/talk_days_state.dart';
 import '../../state/visit_days_state.dart';
 import '../common/edge_fade.dart' show EdgeFadeMask;
@@ -145,7 +144,6 @@ class _TalkHeatmapState extends ConsumerState<TalkHeatmap> with TickerProviderSt
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.listenManual(talkDaysProvider, (_, talk) => _load(talk), fireImmediately: true);
-      unawaited(ref.read(talkBackfillProvider).run());
     });
   }
 

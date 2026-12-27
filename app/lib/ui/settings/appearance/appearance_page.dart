@@ -17,7 +17,6 @@ import '../../../state/android_features.dart';
 import '../../../state/appearance_state.dart';
 import '../../../state/settings_state.dart';
 import '../../../ui_config/ui_config.dart';
-import '../../../wallpaper/wallpaper_import.dart';
 import '../../common/expand_reveal.dart';
 import '../../common/pressable.dart';
 import '../../shell/page_frame.dart';
@@ -27,10 +26,6 @@ import '../settings_widgets.dart';
 import 'app_icon_picker.dart';
 import 'hue_slider.dart';
 import 'icon_shortcut_sheet.dart';
-import 'launch_screen_section.dart';
-import 'theme_packs_section.dart';
-import 'tile_style_picker.dart';
-import 'wallpaper_section.dart';
 
 export 'hue_slider.dart' show HueSlider;
 
@@ -68,16 +63,11 @@ class AppearanceEntryTile extends ConsumerWidget {
   }
 }
 
-/// 设置 › 主题:明暗、配色(预设 / 自定义 / 跟随壁纸)、功能图标、桌面图标。宠物在
-/// 设置首页自成一行。
-///
-/// 选什么都即时生效:整个 App 的主题随之交叉淡变(`AppMotion.standard`),
-/// 这一页本身就是预览。
+/// Material You appearance settings: light/dark mode, Monet wallpaper / seed color,
+/// and desktop app icon switcher.
 class AppearancePage extends ConsumerWidget {
   const AppearancePage({super.key, this.showThemePacks});
 
-  /// Whether to show the declarative Theme Packs & Workshop section.
-  /// Defaults to true inside the real app shell ([ThemeRevealHost]).
   final bool? showThemePacks;
 
   @override
@@ -85,9 +75,7 @@ class AppearancePage extends ConsumerWidget {
     final l10n = context.l10n;
     final appearance = ref.watch(appearanceProvider);
     final wallpaper = ref.watch(wallpaperAccentProvider).value;
-    // A picture as a launcher shortcut: Android and HarmonyOS, not iOS.
     final pictureShortcut = ref.watch(operatingSystemProvider) != 'ios';
-    final includeThemePacks = showThemePacks ?? ThemeRevealHost.presentIn(context);
     return AppPage.list(
       title: l10n.pluginsTheme,
       children: [
@@ -98,14 +86,10 @@ class AppearancePage extends ConsumerWidget {
         SettingsSection(
           title: l10n.pluginsColors,
           children: [
+            if (wallpaper != null) _WallpaperRow(wallpaper: wallpaper, on: appearance.source == AccentSource.wallpaper),
             SpotAnchor(spot: Spots.accent, child: const PalettePicker()),
             ExpandReveal(open: appearance.source == AccentSource.custom, child: const CustomAccentPanel()),
-            if (wallpaper != null) _WallpaperRow(wallpaper: wallpaper, on: appearance.source == AccentSource.wallpaper),
           ],
-        ),
-        SettingsSection(
-          title: l10n.pluginsFeatureIcons,
-          children: [SpotAnchor(spot: Spots.tileStyle, child: const TileStylePicker())],
         ),
         SettingsSection(
           title: l10n.pluginsAppIcon,
@@ -114,21 +98,6 @@ class AppearancePage extends ConsumerWidget {
             if (pictureShortcut) const IconShortcutTile(),
           ],
         ),
-        SettingsSection(
-          title: l10n.launchScreenTitle,
-          footer: Text(l10n.launchFooter),
-          children: [SpotAnchor(spot: Spots.launchScreen, child: const LaunchScreenSection())],
-        ),
-        SettingsSection(
-          title: l10n.wallpaperTitle,
-          footer: Text(WallpaperImport.videosHere ? l10n.wallpaperFooterMedia : l10n.wallpaperFooter),
-          children: [SpotAnchor(spot: Spots.wallpaper, child: const WallpaperSection())],
-        ),
-        if (includeThemePacks)
-          SettingsSection(
-            title: AppLocale.usesEnglishFallback ? 'Theme Packs & Workshop' : '主题包与创意工坊',
-            children: const [ThemePacksSection()],
-          ),
       ],
     );
   }
@@ -168,7 +137,7 @@ class ThemeModePicker extends ConsumerWidget {
       (ThemeMode.system, l10n.commonFollowSystem),
     ];
     final mode = ref.watch(uiThemeModeProvider);
-    final (light, dark) = _themesFor(ref.watch(accentProvider), ref.watch(activeThemePackProvider));
+    final (light, dark) = _themesFor(ref.watch(accentProvider));
     // The ring sits outside each preview, in [_ModeTile.room]: the padding
     // and gap leave room for it, so previews land 16 from the card and 12
     // apart, column for column with the tile styles below.
@@ -200,9 +169,7 @@ class ThemeModePicker extends ConsumerWidget {
                     enabled: !mode.fromUiJson,
                     light: m == ThemeMode.dark ? null : light,
                     dark: m == ThemeMode.light ? null : dark,
-                    onTap: () => unawaited(
-                      ThemeRevealHost.run(context, () => ref.read(settingsProvider.notifier).setThemeMode(m)),
-                    ),
+                    onTap: () => unawaited(ref.read(settingsProvider.notifier).setThemeMode(m)),
                   ),
                 ),
               ],
@@ -214,19 +181,18 @@ class ThemeModePicker extends ConsumerWidget {
   }
 }
 
-/// Light and dark themes of [accent] and optional [pack], built once per pair.
-(ThemeData, ThemeData) _themesFor(AppAccent accent, [ThemePack? pack]) {
-  final key = (accent, pack);
-  final hit = _themeCache[key];
+/// Light and dark themes of [accent], built once per accent.
+(ThemeData, ThemeData) _themesFor(AppAccent accent) {
+  final hit = _themeCache[accent];
   if (hit != null) return hit;
   if (_themeCache.length > 6) _themeCache.clear();
-  return _themeCache[key] = (
-    buildLightTheme(accent: accent, themePack: pack),
-    buildDarkTheme(accent: accent, themePack: pack),
+  return _themeCache[accent] = (
+    buildLightTheme(accent: accent),
+    buildDarkTheme(accent: accent),
   );
 }
 
-final _themeCache = <(AppAccent, ThemePack?), (ThemeData, ThemeData)>{};
+final _themeCache = <AppAccent, (ThemeData, ThemeData)>{};
 
 class _ModeTile extends StatelessWidget {
   const _ModeTile({

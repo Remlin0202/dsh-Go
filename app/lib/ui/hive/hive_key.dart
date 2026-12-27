@@ -17,7 +17,7 @@ import '../agents/header_agents.dart' show HeaderBack;
 import '../chat/agent_chat_screen.dart';
 import '../chat/chat_screen.dart';
 import '../common/smooth_size.dart';
-import '../wallpaper/wallpaper_backdrop.dart';
+import '../theme/theme.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'hive_map.dart' show HiveTint;
@@ -43,7 +43,7 @@ Route<void> hiveConversationRoute(String from) => MaterialPageRoute<void>(
         final HeaderBack back = (label: from, onTap: () => unawaited(Navigator.of(context).maybePop()));
         return ref.watch(activeAgentBackendProvider) == null
             ? ChatScreen(back: back)
-            : WallpaperBackdrop(child: AgentChatScreen(back: back));
+            : AppBackdrop(child: AgentChatScreen(back: back));
       },
     ),
   ),

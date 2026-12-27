@@ -14,9 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../desktop/platform.dart';
 import '../../state/settings_state.dart';
-import '../common/progressive_blur.dart';
 import '../common/ui_trace.dart';
-import '../pets/pet_perch.dart';
 import '../shell/adaptive/adaptive_layout.dart' show WindowClass;
 import '../theme/theme.dart';
 import 'chat_header.dart';
@@ -121,31 +119,7 @@ class ChatChrome extends StatelessWidget {
         // triggers a mid-layout rebuild.
         LayoutId(
           id: _Slot.veilBlur,
-          child: IgnorePointer(
-            child: !veiled
-                ? const SizedBox.shrink()
-                : ValueListenableBuilder<double>(
-                    valueListenable: edges.bottomScrolled,
-                    builder: (context, t, _) {
-                      if (t <= 0) return const SizedBox.shrink();
-                      final currentFeather = lerpDouble(ChatLayout.bottomRestFeather, ChatLayout.bottomFeather, t)!;
-                      final blurHeight = currentFeather + ChatLayout.bottomBlurOverlap;
-                      // Scale blur sigma directly with scroll progress instead of
-                      // wrapping in Opacity, which would isolate BackdropFilter.
-                      return Align(
-                        alignment: Alignment.bottomCenter,
-                        child: ProgressiveBlur(
-                          key: const ValueKey('chat-bottom-progressive-blur'),
-                          direction: AxisDirection.down,
-                          height: blurHeight,
-                          maxSigma: 8,
-                          intensity: t,
-                          occludedEdge: t >= 0.999 ? ChatLayout.bottomBlurOverlap - 1.0 : 0.0,
-                        ),
-                      );
-                    },
-                  ),
-          ),
+          child: const SizedBox.shrink(),
         ),
         // The page's own backdrop again under the composer area: content
         // scrolled behind the composer and strip fades into it, so the
@@ -306,22 +280,19 @@ class PaletteSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PetCover(
-      active: active,
-      child: AnimatedSwitcher(
-        duration: AppMotion.of(context, AppMotion.quick),
-        switchInCurve: AppMotion.enter,
-        switchOutCurve: AppMotion.exit,
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: Tween(begin: 0.96, end: 1.0).animate(animation),
-            child: child,
-          ),
+    return AnimatedSwitcher(
+      duration: AppMotion.of(context, AppMotion.quick),
+      switchInCurve: AppMotion.enter,
+      switchOutCurve: AppMotion.exit,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          alignment: Alignment.bottomCenter,
+          scale: Tween(begin: 0.96, end: 1.0).animate(animation),
+          child: child,
         ),
-        child: child,
       ),
+      child: child,
     );
   }
 }

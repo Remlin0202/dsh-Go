@@ -22,7 +22,6 @@ import '../common/list_page_row.dart';
 import '../common/sheet_title_bar.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import '../workshop/workshop_sign_in.dart' show showGitHubSignInSheet;
 
 /// What the row says, or null when it should not show.
 String? pullRequestRowValue(L10n l10n, PullRequestLookup lookup, {required bool signedIn}) {
@@ -173,14 +172,8 @@ class PullRequestSheet extends ConsumerWidget {
     showBriefNotice(context, context.l10n.pullRequestOpenFailed);
   }
 
-  Future<void> _signIn(BuildContext context) {
-    final l10n = context.l10n;
-    return showGitHubSignInSheet(
-      context,
-      account: pullRequestAccountProvider,
-      title: l10n.pullRequestSignInTitle,
-      lead: l10n.pullRequestSignInLead,
-    );
+  Future<void> _signIn(BuildContext context) async {
+    showBriefNotice(context, context.l10n.commonFailed);
   }
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {

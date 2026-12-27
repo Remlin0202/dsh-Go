@@ -1,7 +1,4 @@
-// 隐私与分享: what leaves this phone — the links you shared, a configuration
-// to share, anonymous usage statistics, and (when the host has it) the chat
-// log upload to DeepSeek. On HarmonyOS, while the saved credentials can't be
-// read, also the way to clear them.
+// Privacy settings (pure Harness build: sharing and telemetry removed).
 
 import 'dart:async';
 
@@ -13,14 +10,11 @@ import '../../l10n/l10n.dart';
 import '../../state/credential_recovery.dart';
 import '../../state/engine_settings_state.dart';
 import '../engine_settings/namespace_copy.dart';
-import '../phone/phone_control_screen.dart';
 import '../engine_settings/schema_form.dart';
-import '../share_code/profile_share_sheet.dart';
-import '../share_hosted/hosted_links_tile.dart';
+import '../phone/phone_control_screen.dart';
 import '../shell/page_frame.dart';
 import 'credential_recovery_dialog.dart';
 import 'settings_widgets.dart';
-import 'usage_stats_section.dart';
 
 class PrivacyPage extends ConsumerWidget {
   const PrivacyPage({super.key});
@@ -34,13 +28,6 @@ class PrivacyPage extends ConsumerWidget {
     return AppPage.list(
       title: l10n.hubPrivacy,
       children: [
-        SettingsSection(
-          title: l10n.hubPrivacySharing,
-          children: [
-            const HostedLinksSettingsTile(icon: false),
-            SettingsTile(spot: Spots.shareConfig, onTap: () => unawaited(showShareProfileSheet(context))),
-          ],
-        ),
         if (ref.watch(credentialsUnreadableProvider).value ?? false)
           SettingsSection(
             title: l10n.harmonyCredentialsSection,
@@ -53,7 +40,6 @@ class PrivacyPage extends ConsumerWidget {
               ),
             ],
           ),
-        const UsageStatsSection(),
         if (!isDesktop)
           SettingsSection(
             title: l10n.phoneLocalOcrTitle,

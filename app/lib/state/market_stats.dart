@@ -13,7 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../remote/secret_store.dart';
 import '../secrets/secure_storage.dart';
-import '../usage/usage_stats.dart';
 
 // ── Shared engagement contract constants ─────────────────────────────────────
 
@@ -1162,15 +1161,7 @@ class MarketEngagementController extends Notifier<MarketEngagementState> {
 
   /// Checks whether anonymous telemetry is currently enabled in user settings.
   Future<bool> _isAnonymousStatsEnabled() async {
-    final usage = ref.read(usageStatsProvider);
-    if (usage.loaded) return usage.enabled;
-    if (!usage.enabled) return false;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      return prefs.getBool(UsageStatsController.enabledKey) ?? usage.enabled;
-    } catch (_) {
-      return usage.enabled;
-    }
+    return false;
   }
 
   /// Fire-and-forget install report (`POST /api/market/v1/install`).

@@ -30,7 +30,6 @@ import '../../common/segmented_pill.dart';
 import '../../common/sheet_navigator.dart';
 import '../../common/sheet_title_bar.dart';
 import '../../common/smooth_size.dart';
-import '../../forum/forum_widgets.dart' show forumAgo;
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../run_info.dart' show formatSpan;
@@ -54,7 +53,15 @@ const _indent = 22.0;
 const _glyphY = 19.0;
 const _glyphX = 13.0;
 
-String _ago(int millis) => millis <= 0 ? '' : forumAgo(DateTime.fromMillisecondsSinceEpoch(millis));
+String _formatRelativeTime(DateTime t) {
+  final d = DateTime.now().difference(t);
+  if (d.inSeconds < 60) return '${d.inSeconds.clamp(0, 59)}s';
+  if (d.inMinutes < 60) return '${d.inMinutes}m';
+  if (d.inHours < 24) return '${d.inHours}h';
+  return '${d.inDays}d';
+}
+
+String _ago(int millis) => millis <= 0 ? '' : _formatRelativeTime(DateTime.fromMillisecondsSinceEpoch(millis));
 
 String _count(double value) => value == value.roundToDouble() ? '${value.round()}' : value.toStringAsFixed(1);
 
@@ -1794,7 +1801,7 @@ class _Thread extends StatelessWidget {
           Row(
             children: [
               Text(l10n.chatTimelineYou, style: tiny.copyWith(fontWeight: FontWeight.w600)),
-              Text(' · ${forumAgo(note.createdAt)}', style: tiny),
+              Text(' · ${_relativeAgo(note.createdAt)}', style: tiny),
               const Spacer(),
               if (note.control case final control?) _Receipt(control: control),
             ],
@@ -1851,4 +1858,12 @@ class _Receipt extends StatelessWidget {
     };
     return _Badge('$action · $state', color: color);
   }
+}
+
+String _relativeAgo(DateTime at) {
+  final diff = DateTime.now().difference(at);
+  if (diff.inSeconds < 60) return '${diff.inSeconds.clamp(0, 59)}s';
+  if (diff.inMinutes < 60) return '${diff.inMinutes}m';
+  if (diff.inHours < 24) return '${diff.inHours}h';
+  return '${diff.inDays}d';
 }

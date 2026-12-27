@@ -11,8 +11,6 @@ import '../notify/answer_native_request.dart';
 import '../notify/notify_channel.dart';
 import '../phone/phone_channel.dart';
 import '../phone/phone_approval.dart';
-import '../companion/companion_state.dart';
-import '../pets/pet_signals.dart' show petHearAlert, petOnScreenProvider, petEventBusProvider;
 import 'app_info.dart';
 import 'android_features.dart';
 import 'bots_state.dart';
@@ -604,9 +602,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
       },
       companionConnection: connection,
       isCompanionAttached: attached,
-      onCompanionSignal: (delivery) {
-        if (attached()) scope.read(petEventBusProvider).companionSignal(delivery);
-      },
       onRunningEdge: (_) {
         if (attached()) _maybePromptIosNotificationPermission();
       },
@@ -632,7 +627,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
           prefs: ref.read(notifyPrefsProvider),
           foreground: ref.read(appForegroundProvider),
           viewed: ref.read(viewedChatProvider),
-          petOnScreen: ref.read(petOnScreenProvider),
         ) ==
         AlertDelivery.system) {
       unawaited(_channel.show(postFor(alert, reAlert: false)));
@@ -882,10 +876,6 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
   void _deliver(ChatAlert alert) {
     // DS Bot's own conversations: it sends its own notifications.
     if (ref.read(dsBotSessionFilterProvider)(alert.host, alert.sessionId)) return;
-    // The companion's reply is on her page; it isn't a finished task. A request
-    // that really waits on the person (an older host's preset has tools) still
-    // goes through.
-    if (!alert.kind.attention && ref.read(companionSessionFilterProvider)(alert.host, alert.sessionId)) return;
     final prefs = ref.read(notifyPrefsProvider);
     final foreground = ref.read(appForegroundProvider);
     final delivery = deliveryFor(
@@ -893,11 +883,7 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
       prefs: prefs,
       foreground: foreground,
       viewed: ref.read(viewedChatProvider),
-      petOnScreen: ref.read(petOnScreenProvider),
     );
-    // The pet hears every alert (it moves for the one on screen too); it
-    // speaks up for those that would have reached the person.
-    petHearAlert(ref, alert, bubble: delivery == AlertDelivery.pet || delivery == AlertDelivery.system);
     switch (delivery) {
       case AlertDelivery.none:
         if (foreground &&

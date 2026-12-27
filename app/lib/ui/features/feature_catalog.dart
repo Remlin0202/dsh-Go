@@ -17,18 +17,15 @@ import '../../plugins/seams/seams.dart';
 import '../../state/agent_backend_state.dart' show activeAgentBackendProvider;
 import '../../state/android_features.dart';
 import '../../state/connection_state.dart' show activeConnectionProvider;
-import '../../state/hosts_state.dart' show activeHostProvider;
+import '../../state/hosts_state.dart' show HostRef, activeHostProvider;
 import '../../state/plugins_state.dart';
-import '../../state/slim_mode_state.dart';
 import '../common/feature_tile.dart';
 import '../agents/team_page.dart';
 import '../hive/hive_front.dart';
 import '../hive/hive_page.dart';
 import '../bots/bots_page.dart';
-import '../community/community_page.dart';
 import '../cordis/cordis_page.dart';
 import '../files/files_page.dart';
-import '../forum/forum_home_page.dart';
 import '../phone/phone_control_screen.dart';
 import '../phone/system_actions_page.dart';
 import '../plugins/native/native_taps.dart' show openNativeCanvas;
@@ -40,7 +37,6 @@ import '../providers/providers_page.dart';
 import '../remote/remote_screen.dart';
 import '../session/session_artifacts.dart';
 import '../session/session_detail_page.dart';
-import '../share_code/profile_share_sheet.dart';
 import '../shell/session_search_page.dart';
 import '../terminal/terminal_page.dart';
 import '../theme/app_icons.dart';
@@ -162,11 +158,7 @@ class FeatureSection {
 
 String _session(String? id) => id ?? '';
 
-/// 社区, with the forum card at its top opening the forum's home.
-Widget communityPage() =>
-    Builder(builder: (context) => CommunityPage(onOpenForum: () => Navigator.of(context).push(ForumHomePage.route())));
-
-/// Back to the chat, where the composer does the rest (`@`, the mic).
+/// Back to the chat, where the composer does the rest (`@`).
 void _backToChat(BuildContext context, WidgetRef ref, String? _) =>
     Navigator.of(context).popUntil((route) => route.isFirst);
 
@@ -346,32 +338,8 @@ final featureSections = <FeatureSection>[
       requiresDsh: true,
       action: (context, ref, _) => _bundleSheet(context, ref, cotTranslationBundle),
     ),
-    FeatureItem.localized(
-      id: 'voice-input',
-      title: (l10n) => l10n.catalogVoiceInput,
-      summary: (l10n) => l10n.catalogVoiceInputSummary,
-      icon: AppIcons.voice,
-      action: _backToChat,
-      // l10n:keep DSH Web plugin title aliases used for deep-link matching
-      web: const DshWebTarget(pluginItem: ['语音输入', 'Voice input']),
-    ),
   ]),
-  FeatureSection.localized((l10n) => l10n.catalogCommunitySharingSection, [
-    FeatureItem.localized(
-      id: 'forum',
-      title: (l10n) => l10n.catalogForum,
-      summary: (l10n) => l10n.catalogForumSummary,
-      icon: AppIcons.forum,
-      native: (_) => const ForumHomePage(),
-    ),
-    FeatureItem.localized(
-      id: 'community',
-      title: (l10n) => l10n.catalogCommunity,
-      summary: (l10n) => l10n.catalogCommunitySummary,
-      icon: AppIcons.community,
-      tile: FeatureKind.community,
-      native: (_) => communityPage(),
-    ),
+  FeatureSection.localized((l10n) => l10n.catalogToolsSection, [
     FeatureItem.localized(
       id: 'ds-bot',
       title: (_) => 'DS Bot',
@@ -380,16 +348,6 @@ final featureSections = <FeatureSection>[
       requiresDsh: true,
       native: (_) => const BotsPage(),
     ),
-    FeatureItem.localized(
-      id: 'share-profile',
-      title: (l10n) => l10n.catalogShareProfile,
-      summary: (l10n) => l10n.catalogShareProfileSummary,
-      icon: AppIcons.shareConfig,
-      requiresDsh: true,
-      action: (context, ref, _) => showShareProfileSheet(context),
-    ),
-  ]),
-  FeatureSection.localized((l10n) => l10n.catalogToolsSection, [
     FeatureItem.localized(
       id: 'search',
       title: (l10n) => l10n.catalogSearch,
@@ -543,9 +501,7 @@ List<FeatureSection> _withoutDsh(List<FeatureSection> sections) => [
 /// at the end of 插件, and without 社区 when 精简模式 put it away. Exactly
 /// [featureSections] without either (on Android).
 final featureSectionsProvider = Provider.autoDispose<List<FeatureSection>>((ref) {
-  final base = ref.watch(androidSystemFeaturesProvider) ? featureSections : _sectionsWithoutAndroid;
-  final community = ref.watch(slimModeProvider.select((s) => s.shows(SlimFeature.community)));
-  final sections = community ? base : _withoutCommunity(base);
+  final sections = ref.watch(androidSystemFeaturesProvider) ? featureSections : _sectionsWithoutAndroid;
   if (!ref.watch(dshFeaturesAvailableProvider)) return _withoutDsh(sections);
   final plan = ref.watch(seatPlanProvider(const SeatRequest(slot: Slots.main, placement: SeatPlacement.page)));
   final items = plan.visible;

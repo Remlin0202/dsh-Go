@@ -1,17 +1,16 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../phone/skydive/skydive_auth.dart';
 import '../phone/skydive/skydive_channel.dart';
-import '../voice/voice_bridge.dart';
-import 'voice_state.dart';
 
 export '../phone/skydive/skydive_auth.dart';
 export '../phone/skydive/skydive_channel.dart';
-export '../voice/voice_bridge.dart' show VoicePermission;
+
+/// Kept inline because the voice module was removed from this build.
+enum VoicePermission { granted, denied, blocked }
 
 final skydiveAuthServiceProvider = Provider<SkydiveAuthService>((ref) => SkydiveAuthService());
 
@@ -118,7 +117,7 @@ class SkydiveState {
     this.pointerEnabled = true,
     this.pointerGlides = true,
     this.overlayEnabled = true,
-    this.voiceEnabled = true,
+    this.voiceEnabled = false,
     this.voicePlayback = true,
     this.activeVoiceEnabled = false,
     this.micMuted = false,
@@ -377,7 +376,7 @@ class SkydiveController extends Notifier<SkydiveState> {
       pointerEnabled: pointerEnabled,
       pointerGlides: pointerGlides,
       overlayEnabled: overlayEnabled,
-      voiceEnabled: voiceEnabled,
+      voiceEnabled: false,
       voicePlayback: voicePlayback,
       speakerMuted: !voicePlayback,
     );
@@ -767,62 +766,16 @@ class SkydiveController extends Notifier<SkydiveState> {
       await _savePref((prefs) => prefs.setBool(_prefVoiceEnabled, false));
       return VoicePermission.granted;
     }
-
-    VoicePermission perm;
-    try {
-      perm = await ref.read(voiceBridgeProvider).requestPermission();
-    } on MissingPluginException {
-      perm = VoicePermission.denied;
-    } on PlatformException {
-      perm = VoicePermission.denied;
-    }
-    if (!ref.mounted) return perm;
-
-    if (perm == VoicePermission.granted) {
-      final prev = state.nativeStatus;
-      state = state.copyWith(
-        voiceEnabled: true,
-        micMuted: false,
-        speakerMuted: !state.voicePlayback,
-        micPermissionBlocked: false,
-        voiceNotice: null,
-        nativeStatus: SkydiveNativeStatus(
-          ready: prev.ready,
-          privilegedMode: prev.privilegedMode,
-          privilegedReady: prev.privilegedReady,
-          a11yConnected: prev.a11yConnected,
-          active: prev.active,
-          phase: prev.phase,
-          deviceWidth: prev.deviceWidth,
-          deviceHeight: prev.deviceHeight,
-          recommendedStreamWidth: prev.recommendedStreamWidth,
-          recommendedStreamHeight: prev.recommendedStreamHeight,
-          micPermissionGranted: true,
-          voiceEnabled: prev.voiceEnabled,
-          micMuted: prev.micMuted,
-          speakerMuted: prev.speakerMuted,
-          overlayMode: prev.overlayMode,
-          overlayAvailable: prev.overlayAvailable,
-          drawingCount: prev.drawingCount,
-          error: prev.error,
-        ),
-      );
-      await _savePref((prefs) => prefs.setBool(_prefVoiceEnabled, true));
-      return perm;
-    }
-
     state = state.copyWith(
       voiceEnabled: false,
-      micPermissionBlocked: perm == VoicePermission.blocked,
-      voiceNotice: perm == VoicePermission.blocked
-          ? '麦克风权限已被拒绝，请前往系统设置开启后再启用原生实时语音控屏。'
-          : '未授予麦克风权限，已保持关闭。',
+      micPermissionBlocked: false,
+      voiceNotice: '此精简版已移除语音模块。',
     );
     await _savePref((prefs) => prefs.setBool(_prefVoiceEnabled, false));
-    return perm;
+    return VoicePermission.denied;
   }
 
-  Future<void> openVoiceSettings() => ref.read(voiceBridgeProvider).openSettings();
+  Future<void> openVoiceSettings() async {}
 
   Future<void> setVoicePlayback(bool enabled) async {
     if (state.sessionActive || _startingSession) return;

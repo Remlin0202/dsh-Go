@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../../desktop/platform.dart';
 import '../../desktop/ui/desktop_paste.dart';
-import '../wallpaper/wallpaper_backdrop.dart';
+import '../theme/theme.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/hive_state.dart';
@@ -790,5 +790,5 @@ class HiveBackdrop extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => isDesktop ? child : WallpaperBackdrop(child: child);
+  Widget build(BuildContext context) => isDesktop ? child : AppBackdrop(child: child);
 }

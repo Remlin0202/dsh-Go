@@ -418,6 +418,52 @@ void main() {
     });
   });
 
+  group('resync', () {
+    testWidgets('re-sends max mode when resumed', (tester) async {
+      RefreshRateService.operatingSystem = 'android';
+      final calls = record();
+      final service = RefreshRateService.instance;
+      service.start();
+      await service.setMode(RefreshRateMode.max);
+      await tester.pump();
+      calls.clear();
+
+      service.resync();
+      await tester.pump();
+      expect(calls, ['setRefreshRateMode max']);
+    });
+
+    testWidgets('re-sends auto mode and active flag when resumed mid-motion', (tester) async {
+      RefreshRateService.operatingSystem = 'android';
+      final calls = record();
+      final service = RefreshRateService.instance;
+      service.start();
+      frames(RefreshRateService.motionFrames + 1, cadence, from: blink);
+      await tester.pump();
+      calls.clear();
+
+      service.resync();
+      await tester.pump();
+      expect(calls, ['setRefreshRateMode auto', 'setFrameActive true']);
+      await tester.pump(RefreshRateService.idleAfter);
+    });
+
+    testWidgets('does nothing before start or on iOS', (tester) async {
+      RefreshRateService.operatingSystem = 'android';
+      final calls = record();
+      final service = RefreshRateService.instance;
+      service.resync();
+      await tester.pump();
+      expect(calls, isEmpty);
+
+      RefreshRateService.operatingSystem = 'ios';
+      service.start();
+      service.resync();
+      await tester.pump();
+      expect(calls, isEmpty);
+    });
+  });
+
   group('frame cache', () {
     /// A channel that only records; the OS is the provider's, as the app reads it.
     (ProviderContainer, List<bool>) app(String os) {

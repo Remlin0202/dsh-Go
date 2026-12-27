@@ -15,7 +15,6 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
-import '../../pets/pet_signals.dart' show petHeadroomProvider;
 import '../../plugins/native/native_state.dart' show nativeMessageFencesProvider;
 import '../../plugins/native/native_surface.dart' show nativeTurnNoteProvider;
 import '../../state/agents_state.dart' show hostSessionsProvider, selectConversation;
@@ -26,8 +25,6 @@ import '../../state/chat_reveal.dart';
 import '../../state/chat_state.dart';
 import '../../state/connection_state.dart';
 import '../../state/fork_prompt_receipt.dart' show firstOwnForkPrompt;
-import '../../companion/companion_reply.dart' show companionHasMarks, companionWithoutMarks;
-import '../../companion/companion_state.dart' show companionSessionFilterProvider;
 import '../../state/hosts_state.dart' show HostKind, HostRef, activeHostProvider;
 import '../../state/models_state.dart' show accountRouteFor, deepSeekAccountRoute, modelCatalogProvider;
 import '../../state/regenerate.dart';
@@ -42,7 +39,7 @@ import '../common/fluid_bits.dart';
 import '../common/smooth_size.dart';
 import '../common/ui_trace.dart';
 import '../features/feature_format.dart' show formatWhen;
-import '../pets/pet_perch.dart';
+import '../../state/regenerate.dart';
 import '../plugins/native/native_message_scope.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
@@ -945,11 +942,10 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
       _forgetBuiltRows();
     }
     if (versionFlags?.needsPrompt == true && s.controlReady && !s.loading) _restoreVersionBinding(host);
-    // Her conversation reads as talk: marks out, what she used folded away.
-    _hers = ref.watch(companionSessionFilterProvider)(host, widget.sessionId);
+    _hers = false;
     _deriveRows(
       s,
-      foldTurns: _hers || ref.watch(settingsProvider.select((s) => s.foldCompletedTurns)),
+      foldTurns: ref.watch(settingsProvider.select((s) => s.foldCompletedTurns)),
       artifacts: ref.watch(sessionArtifactsProvider(widget.sessionId)),
       compactTools: _hers,
     );
@@ -994,10 +990,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
     }
 
     // Images in replies read this conversation's workspace.
-    final headroom = ref.watch(petHeadroomProvider);
-    ref.listen(petHeadroomProvider, (_, _) {
-      if (_pinned) _follow();
-    });
+    const headroom = 0.0;
     // Back in the app to read a result (a finished phone task): the newest line.
     // A turn picked in this conversation's trajectory: found (loading older
     // pages if it must) on the next build, then landed on.
@@ -1291,10 +1284,6 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
   bool _hers = false;
 
   Widget _reply(AssistantChatItem item, bool showActions, TurnTrace? footnote) {
-    // Her expression and action marks move her in the room; here they are not words.
-    if (_hers && companionHasMarks(item.text, streaming: item.streaming)) {
-      item = replyWithText(item, companionWithoutMarks(item.text, streaming: item.streaming));
-    }
     // A picture a media card shows is not drawn again in the reply.
     if (item.text.contains('![')) {
       if (withoutShownImages(item.text, ref.read(sessionMediaPathsProvider(widget.sessionId))) case final text?) {
@@ -2204,10 +2193,8 @@ class _JumpToBottom extends StatelessWidget {
       valueListenable: visible,
       builder: (context, show, _) {
         final offsetY = fluid && !show ? _fluidOffset : 0.0;
-        return PetAvoid(
-          active: show,
-          child: IgnorePointer(
-            ignoring: !show,
+        return IgnorePointer(
+          ignoring: !show,
             child: TweenAnimationBuilder<double>(
               tween: Tween<double>(end: offsetY),
               duration: fluid && show ? popDuration : quick,
@@ -2235,8 +2222,7 @@ class _JumpToBottom extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-        );
+          );
       },
     );
   }

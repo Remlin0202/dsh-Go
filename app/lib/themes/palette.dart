@@ -121,94 +121,24 @@ abstract final class DshPalette {
   /// 遮罩基色(抽屉、模态底)。
   static const scrim = Color(0xFF0B111F);
 
-  /// 浅色方案。
-  ///
-  /// `surface` 是不透明兜底;真正的页面背景由 `AppBackdrop` 画渐变,
-  /// 卡片 / 顶栏 / 输入条走 `GlassSurface`。`surfaceContainer*` 五档仍按
-  /// "越高越深"排,给没有玻璃的 M3 组件(菜单、对话框、Chip)用。
+  /// 浅色方案：原生 Material You (M3) `ColorScheme.fromSeed` 色阶。
   static ColorScheme lightScheme(AppAccent accent) {
-    final n = NeutralTones.forAccent(accent);
-    return ColorScheme(
+    final seed = ColorScheme.fromSeed(
+      seedColor: accent.seed,
       brightness: Brightness.light,
-      primary: accent.seed,
-      onPrimary: accent.onSeed,
-      primaryContainer: accent.container,
-      onPrimaryContainer: accent.onContainer,
-      secondary: n.slate,
-      onSecondary: const Color(0xFFFFFFFF),
-      secondaryContainer: n.slateContainer,
-      onSecondaryContainer: n.ink,
-      // 暮紫是"智能体在规划"的语义色,不随配色转。
-      tertiary: dusk,
-      onTertiary: const Color(0xFFFFFFFF),
-      tertiaryContainer: duskContainer,
-      onTertiaryContainer: onDuskContainer,
-      error: danger,
-      onError: onDanger,
-      errorContainer: dangerContainer,
-      onErrorContainer: onDangerContainer,
-      surface: n.mist,
-      onSurface: n.ink,
-      onSurfaceVariant: n.inkMuted,
-      surfaceDim: n.mistHighest,
-      surfaceBright: n.mistLowest,
-      surfaceContainerLowest: n.mistLowest,
-      surfaceContainerLow: n.mistLow,
-      surfaceContainer: n.mistContainer,
-      surfaceContainerHigh: n.mistHigh,
-      surfaceContainerHighest: n.mistHighest,
-      // 关掉 M3 的 elevation 着色:层次靠玻璃和细线,不靠给面染主色。
-      surfaceTint: Colors.transparent,
-      inverseSurface: n.inverseSurface,
-      onInverseSurface: n.onInverseSurface,
-      inversePrimary: accent.seedDark,
-      outline: n.outlineLight,
-      outlineVariant: n.ruleLight,
-      shadow: n.shadowInk,
-      scrim: n.scrim,
+      dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
     );
+    return seed.copyWith(surfaceTint: Colors.transparent);
   }
 
-  /// 深色方案:深海石板 + 提亮主色(深墨字)。
+  /// 深色方案：原生 Material You (M3) `ColorScheme.fromSeed` 色阶。
   static ColorScheme darkScheme(AppAccent accent) {
-    final n = NeutralTones.forAccent(accent);
-    return ColorScheme(
+    final seed = ColorScheme.fromSeed(
+      seedColor: accent.seed,
       brightness: Brightness.dark,
-      primary: accent.seedDark,
-      onPrimary: accent.onSeedDark,
-      primaryContainer: accent.containerDark,
-      onPrimaryContainer: accent.onContainerDark,
-      secondary: n.slateLift,
-      onSecondary: n.onSlateLift,
-      secondaryContainer: slateContainerDark,
-      onSecondaryContainer: n.paper,
-      tertiary: duskLift,
-      onTertiary: onDuskLift,
-      tertiaryContainer: duskContainerDark,
-      onTertiaryContainer: onDuskContainerDark,
-      error: dangerLift,
-      onError: onDangerLift,
-      errorContainer: dangerContainerDark,
-      onErrorContainer: onDangerContainerDark,
-      surface: n.night,
-      onSurface: n.paper,
-      onSurfaceVariant: n.paperMuted,
-      surfaceDim: n.nightLowest,
-      surfaceBright: n.nightHighest,
-      surfaceContainerLowest: n.nightLowest,
-      surfaceContainerLow: n.nightLow,
-      surfaceContainer: n.nightContainer,
-      surfaceContainerHigh: n.nightHigh,
-      surfaceContainerHighest: n.nightHighest,
-      surfaceTint: Colors.transparent,
-      inverseSurface: n.paper,
-      onInverseSurface: n.ink,
-      inversePrimary: accent.seed,
-      outline: n.outlineDark,
-      outlineVariant: n.ruleDark,
-      shadow: n.shadowNight,
-      scrim: const Color(0xFF000000),
+      dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
     );
+    return seed.copyWith(surfaceTint: Colors.transparent);
   }
 }
 

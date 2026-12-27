@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/update_state.dart';
-import '../fx/metal/metal_badge.dart';
 import '../settings/settings_widgets.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
@@ -90,5 +89,18 @@ class UpdateBadge extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => MetalBadge(text: text);
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: ShapeDecoration(
+      color: Theme.of(context).colorScheme.primaryContainer,
+      shape: const StadiumBorder(),
+    ),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        color: Theme.of(context).colorScheme.onPrimaryContainer,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
 }

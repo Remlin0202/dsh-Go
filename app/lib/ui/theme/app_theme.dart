@@ -15,79 +15,52 @@ import 'ink_glow.dart';
 import 'page_transitions.dart';
 import 'palette.dart';
 import 'semantic_colors.dart';
-import '../../themes/theme_pack.dart';
 import 'shapes.dart';
 import 'squircle.dart';
 import 'surfaces.dart';
 import 'theme_style.dart';
 import 'typography.dart';
 
-/// 浅色主题。
-///
-/// [accent] 是整套配色(强调色 + 中性色的色调),见 `accent.dart`。
-/// [glassBlur] 关掉后所有玻璃改用近乎不透明的填充(设置里的"减少透明效果",
-/// 或性能探测判定为低端机时)。
-///
-/// [glyphLocale] pins the locale CJK glyphs are picked by (ja -> ja_JP,
-/// ko -> ko_KR, en -> zh_CN so Chinese content keeps Chinese shapes).
-/// [locale] selects locale-appropriate desktop fonts.
-///
-/// [instantPages] 让二级页的推入 / 退出不花时间(动画开关关掉时)。
-///
-/// [fluid] 灵动档:默认水波换成按压光晕([AppInkGlow])。
+/// Material You light theme.
 ThemeData buildLightTheme({
   AppAccent accent = AppAccent.mist,
-  bool glassBlur = true,
+  bool glassBlur = false,
   Locale? glyphLocale,
   Locale? locale,
   bool instantPages = false,
   bool fluid = false,
-  ThemePack? themePack,
+  Object? themePack,
   Map<String, String> loadedFonts = const {},
 }) => _build(
-  applyThemePackScheme(DshPalette.lightScheme(accent), themePack),
-  applyThemePackColors(DshColors.forAccent(Brightness.light, accent), themePack, Brightness.light),
-  applyThemePackSurfaces(
-    DshSurfaces.light(accent, blurEnabled: glassBlur),
-    themePack,
-    Brightness.light,
-    blurEnabled: glassBlur,
-  ),
+  DshPalette.lightScheme(accent),
+  DshColors.forAccent(Brightness.light, accent),
+  DshSurfaces.light(accent),
   accent,
   glyphLocale,
   locale,
   instantPages,
   fluid,
-  themePack,
-  loadedFonts,
 );
 
-/// 深色主题。
+/// Material You dark theme.
 ThemeData buildDarkTheme({
   AppAccent accent = AppAccent.mist,
-  bool glassBlur = true,
+  bool glassBlur = false,
   Locale? glyphLocale,
   Locale? locale,
   bool instantPages = false,
   bool fluid = false,
-  ThemePack? themePack,
+  Object? themePack,
   Map<String, String> loadedFonts = const {},
 }) => _build(
-  applyThemePackScheme(DshPalette.darkScheme(accent), themePack),
-  applyThemePackColors(DshColors.forAccent(Brightness.dark, accent), themePack, Brightness.dark),
-  applyThemePackSurfaces(
-    DshSurfaces.dark(accent, blurEnabled: glassBlur),
-    themePack,
-    Brightness.dark,
-    blurEnabled: glassBlur,
-  ),
+  DshPalette.darkScheme(accent),
+  DshColors.forAccent(Brightness.dark, accent),
+  DshSurfaces.dark(accent),
   accent,
   glyphLocale,
   locale,
   instantPages,
   fluid,
-  themePack,
-  loadedFonts,
 );
 
 /// 边到边(edge-to-edge)的系统栏样式:状态栏、导航栏全透明,图标随明暗。
@@ -131,18 +104,17 @@ ThemeData _build(
   Locale? glyphLocale,
   Locale? locale,
   bool instantPages,
-  bool fluid, [
-  ThemePack? themePack,
-  Map<String, String> loadedFonts = const {},
-]) {
-  // iOS 式水平推入,上一页左移变暗;系统预测返回与边缘右滑都跟手
-  // (见 page_transitions.dart)。全平台同一套,二级页的观感只此一处。
+  bool fluid,
+) {
+  // Native Material 3 FadeForwards transitions (zero custom SnapshotWidget / CardOrigin / SheetRecede).
   final pages = instantPages
       ? const AppPageTransitionsBuilder.instant()
-      : fluid
-      ? const AppPageTransitionsBuilder.fluid()
-      : const AppPageTransitionsBuilder();
-  final transitions = PageTransitionsTheme(builders: {for (final platform in TargetPlatform.values) platform: pages});
+      : const FadeForwardsPageTransitionsBuilder();
+  final transitions = PageTransitionsTheme(
+    builders: {
+      for (final platform in TargetPlatform.values) platform: pages,
+    },
+  );
 
   final isDark = scheme.brightness == Brightness.dark;
   final hairline = scheme.outlineVariant;
@@ -152,24 +124,19 @@ ThemeData _build(
   final knobBlends = contrastRatio(lightKnob, scheme.primary) < 1.6;
   final onKnob = knobBlends ? scheme.onPrimary : lightKnob;
   final checkOn = knobBlends ? scheme.primary : (isDark ? scheme.inversePrimary : scheme.primary);
-  final baseTextTheme = AppType.withGlyphLocale(
+  final textTheme = AppType.withGlyphLocale(
     AppType.tracked(AppType.textTheme),
     glyphLocale,
   ).apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
-  final textTheme = applyThemePackTypography(baseTextTheme, themePack, loadedFonts);
-  final themeStyle = buildDshThemeStyle(themePack, scheme.brightness, loadedFonts);
-  final rSm = themePack == null ? AppShape.sm : themeStyle.scaleRadius(AppShape.sm);
-  final rMd = themePack == null ? AppShape.md : themeStyle.scaleRadius(AppShape.md);
-  final rXl = themePack == null ? AppShape.xl : themeStyle.scaleRadius(AppShape.xl);
-  final radiusMd = themePack == null ? AppShape.radiusMd : BorderRadius.all(Radius.circular(rMd));
-  final borderW = themePack == null ? 0.5 : themeStyle.borderWidth;
-  final cardBorder = themePack == null ? AppShape.card : SquircleBorder(borderRadius: radiusMd);
-  final sheetBorder = themePack == null
-      ? AppShape.sheet
-      : SquircleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(rXl)));
-  // 输入框 / Chip 的填充:与卡片玻璃同值,保证"表单是长在页面上的"。
-  final fieldFill = surfaces.card.fallbackFill;
-  // 弹出层(对话框、菜单)用不透明面:它们压在遮罩上,不需要也不应该透。
+  const themeStyle = DshThemeStyle();
+  const rSm = AppShape.sm;
+  const rMd = AppShape.md;
+  const rXl = AppShape.xl;
+  const radiusMd = AppShape.radiusMd;
+  const borderW = 0.5;
+  const cardBorder = AppShape.card;
+  const sheetBorder = AppShape.sheet;
+  final fieldFill = scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.55 : 0.65);
   final popupFill = isDark ? scheme.surfaceContainerHigh : scheme.surfaceContainerLowest;
 
   return ThemeData(
@@ -186,11 +153,8 @@ ThemeData _build(
     extensions: [colors, surfaces, themeStyle],
     pageTransitionsTheme: transitions,
     visualDensity: VisualDensity.standard,
-    // 水波保留但更含蓄。
-    // iOS 的控件按下只变一层底色,没有水波。
-    splashFactory: fluid
-        ? AppInkGlow.splashFactory
-        : (defaultTargetPlatform == TargetPlatform.iOS ? NoSplash.splashFactory : null),
+    // Native M3 ripple (zero AppInkGlow / shader overhead).
+    splashFactory: InkRipple.splashFactory,
     splashColor: scheme.primary.withValues(alpha: 0.08),
     highlightColor: scheme.primary.withValues(alpha: 0.04),
     hoverColor: scheme.onSurface.withValues(alpha: 0.04),
@@ -215,9 +179,7 @@ ThemeData _build(
       elevation: 0,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      shape: themePack == null
-          ? AppShape.outlined(hairline, radius: rMd, width: borderW)
-          : themeStyle.cardShape(hairline, borderW),
+      shape: AppShape.outlined(hairline, radius: rMd, width: borderW),
     ),
 
     // 输入框:长在页面上的玻璃片。描边用 outline(≥ 3:1,WCAG 1.4.11),
@@ -280,7 +242,7 @@ ThemeData _build(
         elevation: 0,
         backgroundColor: fieldFill,
         foregroundColor: scheme.onSurface,
-        shape: AppShape.outlined(hairline, radius: rMd, width: themePack == null ? 1 : borderW),
+        shape: AppShape.outlined(hairline, radius: rMd, width: 1),
         textStyle: textTheme.labelLarge?.copyWith(fontSize: 15),
       ),
     ),

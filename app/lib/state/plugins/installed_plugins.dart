@@ -363,9 +363,7 @@ class InstalledPluginsController extends AsyncNotifier<List<PluginBundle>?> {
   }
 
   /// How many plugins 「已安装」 lists, for the usage statistics.
-  void _counted(List<PluginBundle> bundles) => ref
-      .read(usageStatsProvider.notifier)
-      .plugins(bundles.where((b) => bundleGroup(b) == BundleGroup.installed && b.installed).length);
+  void _counted(List<PluginBundle> bundles) {}
 
   /// Re-reads the list; keeps the old one (and rethrows) on failure.
   Future<void> refresh() async {

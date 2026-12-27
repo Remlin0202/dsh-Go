@@ -21,7 +21,6 @@ import 'dart:convert';
 
 import 'package:dsh_client/dsh_client.dart';
 
-import '../companion/companion_signals.dart';
 import '../diagnostics/secret_mask.dart';
 import '../feel/feel.dart';
 import '../l10n/host_text.dart';
@@ -502,7 +501,6 @@ class HostAlertTracker {
     this.skipApproval,
     this.onReannounce,
     this.onRequestEpochChanged,
-    this.onCompanionSignal,
     this.onRunningEdge,
     this._companionConnection,
     this.isCompanionAttached,
@@ -538,7 +536,6 @@ class HostAlertTracker {
   /// native card identity, without duplicating ordinary chat alerts.
   final void Function(ChatAlert alert)? onReannounce;
   final void Function(HostRef host)? onRequestEpochChanged;
-  final void Function(CompanionAlertDelivery delivery)? onCompanionSignal;
   final void Function(String sessionId)? onRunningEdge;
   Object? _companionConnection;
   Object? get companionConnection => _companionConnection;
@@ -583,8 +580,6 @@ class HostAlertTracker {
   final Set<String> _unseededHistoricalExternal = {};
   final Set<String> _awaitingTurn = {};
   final Map<Timer, Completer<bool>> _retryTimers = {};
-  final Map<String, MuxGeneration> _companionRunning = {};
-  MuxEventProvenance? _readyProvenance;
   final Map<String, int> _statusRevision = {};
   final Set<String> _pendingIdle = {};
   int _revision = 0;
@@ -701,8 +696,6 @@ class HostAlertTracker {
       case HostReadyEvent():
         _cancelRetryTimers();
         _generation++;
-        _companionRunning.clear();
-        _readyProvenance = provenance;
         _requestScopes.clear();
         _phoneApprovals.clear();
         _approvals.clear();
@@ -734,13 +727,6 @@ class HostAlertTracker {
           provenance: provenance,
         );
       case HostRequestCancelledEvent(:final eventId):
-        final oldScope = _requestScopes[eventId];
-        final oldSession = _requests[eventId];
-        // An unknown raw cancel has no trustworthy request kind/source. Known
-        // scopes clear metadata before any legacy notification withdrawal.
-        if (oldScope != null && oldSession != null && provenance != null) {
-          _publishRequest(eventId, oldScope.sourceSessionId, oldSession, oldScope.kind, provenance, cleared: true);
-        }
         _approvals.remove(eventId);
         _requestScopes.remove(eventId);
         _phoneApprovals.remove(eventId);
@@ -751,9 +737,6 @@ class HostAlertTracker {
         if (session != null) onWithdraw(host, session, eventId);
       case SessionStatusEvent(:final sessionId, :final running):
         final was = _running[sessionId];
-        final wasLive = provenance != null && identical(_companionRunning[sessionId], provenance.generation);
-        if (running && provenance != null) _companionRunning[sessionId] = provenance.generation;
-        if (!running) _companionRunning.remove(sessionId);
         _running[sessionId] = running;
         final awaiting = !running && _awaitingTurn.remove(sessionId);
         if (running) {
@@ -764,7 +747,7 @@ class HostAlertTracker {
         if (running) _pendingIdle.remove(sessionId);
         if (!running && (was != false || awaiting)) {
           _pendingIdle.add(sessionId);
-          unawaited(_onIdle(sessionId, provenance: provenance, freshness: wasLive ? 'live' : 'reconciled'));
+          unawaited(_onIdle(sessionId, provenance: provenance, freshness: 'reconciled'));
         }
       case SessionAddedEvent(:final summary):
         _sessions[summary.sessionId] = _alertSession(summary);
@@ -775,7 +758,6 @@ class HostAlertTracker {
         _lastUpdatedAt.remove(sessionId);
         _unseededHistoricalExternal.remove(sessionId);
         _awaitingTurn.remove(sessionId);
-        _companionRunning.remove(sessionId);
         _statusRevision[sessionId] = ++_revision;
         _pendingIdle.remove(sessionId);
         _requests.removeWhere((_, s) => s == sessionId);
@@ -874,7 +856,6 @@ class HostAlertTracker {
         signalFreshness: 'live',
       );
       _requestAlerts[eventId] = alert;
-      if (provenance != null) _publishRequest(eventId, agentId, root, kind, provenance, stillPending: current);
       if (!current()) return;
       (reannounce ? onReannounce : onAlert)?.call(alert);
     }());
@@ -946,7 +927,6 @@ class HostAlertTracker {
       signalProvenance: provenance,
       signalFreshness: freshness,
     );
-    if (provenance != null) _publishTerminal(alert, provenance);
     if (!current()) return;
     onAlert(alert);
   }
@@ -965,7 +945,6 @@ class HostAlertTracker {
   Future<void> _resync({bool seedOnly = false, bool periodic = false}) async {
     final revision = _revision;
     final generation = _generation;
-    final provenance = _readyProvenance;
     _resyncInFlight = true;
     try {
       final List<SessionSummary> list;
@@ -1037,7 +1016,7 @@ class HostAlertTracker {
       }
       for (final id in missed) {
         _pendingIdle.add(id);
-        unawaited(_onIdle(id, provenance: provenance, freshness: 'reconciled'));
+        unawaited(_onIdle(id, freshness: 'reconciled'));
       }
       if (toSeed.isNotEmpty) {
         await Future.wait([
@@ -1080,83 +1059,6 @@ class HostAlertTracker {
     return _sessions[sessionId];
   }
 
-  void _publishTerminal(ChatAlert alert, MuxEventProvenance provenance) {
-    final session = alert.sourceSessionId, seq = alert.endSeq, reason = alert.turnEndKind;
-    if (session == null || seq == null || reason == null) return;
-    _publishMetadata({
-      'v': 1,
-      'id': '$session:$seq',
-      'kind': 'task.terminal',
-      'source': {
-        'type': 'dsh',
-        'hostKey': companionHostKey(host),
-        'sessionId': session,
-        'seq': seq,
-        'turn': alert.turn,
-      },
-      'observedAt': provenance.observedAt.toIso8601String(),
-      'freshness': alert.signalFreshness,
-      'payload': {'phase': terminalPhase(reason), 'endKind': reason, 'endSeq': seq, 'turn': alert.turn},
-    }, provenance);
-  }
-
-  void _publishRequest(
-    String requestId,
-    String sourceSession,
-    String openSession,
-    AlertKind kind,
-    MuxEventProvenance provenance, {
-    bool cleared = false,
-    bool Function()? stillPending,
-  }) {
-    _publishMetadata(
-      {
-        'v': 1,
-        'id': '${cleared ? 'clear' : 'waiting'}:$requestId',
-        'kind': cleared ? 'task.approval_cleared' : 'task.approval_waiting',
-        'source': {
-          'type': 'dsh',
-          'hostKey': companionHostKey(host),
-          'sessionId': sourceSession,
-          'requestId': requestId,
-        },
-        'observedAt': provenance.observedAt.toIso8601String(),
-        'freshness': 'live',
-        'payload': {
-          'requestId': requestId,
-          'openSessionId': openSession,
-          'requestKind': kind == AlertKind.approval ? 'approval' : 'question',
-        },
-      },
-      provenance,
-      stillPending: stillPending,
-    );
-  }
-
-  void _publishMetadata(Map<String, Object?> json, MuxEventProvenance provenance, {bool Function()? stillPending}) {
-    final actual = source, connection = companionConnection, attached = isCompanionAttached;
-    if (_disposed ||
-        actual is! DshAlertSource ||
-        connection == null ||
-        attached == null ||
-        !provenance.current ||
-        !identical(actual.client.mux, provenance.mux)) {
-      return;
-    }
-    CompanionSignalV1 signal;
-    try {
-      signal = CompanionSignalV1.fromJson(json);
-    } on FormatException {
-      return;
-    }
-    final delivery = CompanionAlertDelivery._(signal, provenance, actual.client, connection, () {
-      if (_disposed || !identical(companionConnection, connection)) return false;
-      final current = attached();
-      return current && !_disposed && identical(companionConnection, connection);
-    }, stillPending);
-    if (delivery.current) onCompanionSignal?.call(delivery);
-  }
-
   /// The top-level conversation a (sub)agent belongs to.
   Future<String> _rootOf(String sessionId) async {
     var id = sessionId;
@@ -1167,41 +1069,5 @@ class HostAlertTracker {
       id = parent;
     }
     return id;
-  }
-}
-
-/// Stable local Host identity, with no address, token, display name or path.
-String companionHostKey(HostRef host) => '${host.kind.name}:${host.id}';
-
-/// A metadata-only projection sealed by the actual tracker. Capture the gate
-/// ingress when installing a listener; do not mint an ingress in an old callback.
-final class CompanionAlertDelivery {
-  CompanionAlertDelivery._(this.signal, this.provenance, this.client, this.connection, this._attached, this._pending);
-  final CompanionSignalV1 signal;
-  final MuxEventProvenance provenance;
-  final DshClient client;
-  final Object connection;
-  final bool Function() _attached;
-  final bool Function()? _pending;
-  bool get current {
-    if (!provenance.current || !identical(client.mux, provenance.mux)) return false;
-    bool attached;
-    try {
-      attached = _attached();
-    } catch (_) {
-      attached = false;
-    }
-    return attached && provenance.current && identical(client.mux, provenance.mux);
-  }
-
-  CompanionSignalAdmission receive(CompanionSignalGate gate, CompanionSignalIngress ingress) {
-    if (!identical(ingress.source.client, client) ||
-        !identical(ingress.source.connection, connection) ||
-        !identical(ingress.source.generation, provenance.generation) ||
-        !current ||
-        !gate.ingressCurrent(ingress)) {
-      return CompanionSignalAdmission.stale;
-    }
-    return gate.receive(ingress, signal, provenance: provenance, stillPending: _pending, receiptCurrent: () => current);
   }
 }

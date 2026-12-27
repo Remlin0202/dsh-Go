@@ -745,11 +745,7 @@ typedef NpmIntegrityReader = Future<String?> Function(String name, String versio
 /// carry no integrity, and pnpm checks the tarball against whichever
 /// registry the host uses without saying what it saw. So this proves the
 /// registry serves the version the market checked, not the host's download.
-final npmIntegrityProvider = Provider<NpmIntegrityReader>((ref) {
-  final net = ref.watch(shareNetProvider);
-  return (name, version) async =>
-      (await net.npmFacts(name, version).timeout(const Duration(seconds: 10), onTimeout: () => null))?.integrity;
-});
+final npmIntegrityProvider = Provider<NpmIntegrityReader>((ref) => (name, version) async => null);
 
 /// [entry]'s pinned `name@version`; an npm entry the sidecar gives an
 /// integrity for is checked against the registry before pnpm runs.

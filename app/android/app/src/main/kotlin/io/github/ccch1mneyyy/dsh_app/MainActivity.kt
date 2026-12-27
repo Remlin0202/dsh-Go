@@ -20,6 +20,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
@@ -117,7 +118,6 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
-        io.github.ccch1mneyyy.dsh_app.companion.CompanionNoticesPlugin.refreshBindingIfEnabled(this)
         io.github.ccch1mneyyy.dsh_app.phone.background.BackgroundControl.peek()?.let { bg ->
             (PhoneControl.peek()?.background ?: bg).restoreKeptChannel()
         }
@@ -125,7 +125,14 @@ class MainActivity : FlutterActivity() {
         inForeground = true
         // Another app may have been changed meanwhile.
         textActions?.forget()
+        // System refresh-rate settings may have changed while backgrounded.
+        cachedMaxMode = null
         applyRefreshRate()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && inForeground) applyRefreshRate()
     }
 
     /**
@@ -143,33 +150,84 @@ class MainActivity : FlutterActivity() {
         val want = if (inForeground && (refreshMode == "max" || (refreshMode != "system" && framesActive))) {
             maxDisplayMode()
         } else null
-        val target = want?.modeId ?: 0
-        if (window.attributes.preferredDisplayModeId != target) {
-            window.attributes = window.attributes.apply { preferredDisplayModeId = target }
+        val targetModeId = want?.modeId ?: 0
+        val targetRate = want?.refreshRate ?: 0f
+        if (window.attributes.preferredDisplayModeId != targetModeId ||
+            window.attributes.preferredRefreshRate != targetRate) {
+            // Set both preferredDisplayModeId and preferredRefreshRate (inspected by EMUI / HarmonyOS 4).
+            val attrs = WindowManager.LayoutParams().apply {
+                copyFrom(window.attributes)
+                preferredDisplayModeId = targetModeId
+                preferredRefreshRate = targetRate
+            }
+            window.attributes = attrs
+        }
+        val flutterView = findViewById<View>(FlutterActivity.FLUTTER_VIEW_ID)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            // Prevent Android 15+ Adaptive Refresh Rate from throttling active high-fps requests to 60 Hz.
+            window.isFrameRatePowerSavingsBalanced = (want == null)
+            if (want != null) window.setFrameRateBoostOnTouchEnabled(true)
+            val viewRate = want?.refreshRate ?: View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
+            window.decorView.requestedFrameRate = viewRate
+            flutterView?.requestedFrameRate = viewRate
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         val cached = votedView?.get()
         val view = if (cached != null && cached.isAttachedToWindow) {
             cached
         } else {
-            flutterSurfaceView(findViewById<View>(FlutterActivity.FLUTTER_VIEW_ID)) ?: return
+            flutterSurfaceView(flutterView)
+        }
+        if (view == null) {
+            if (inForeground && !pendingSurfaceRetry) {
+                pendingSurfaceRetry = true
+                window.decorView.post {
+                    pendingSurfaceRetry = false
+                    if (inForeground) applyRefreshRate()
+                }
+            }
+            return
         }
         if (view !== cached) {
             votedView = WeakReference(view)
             // Coming back from the background, onResume runs before the surface is made again.
             view.holder.addCallback(object : SurfaceHolder.Callback {
                 override fun surfaceCreated(holder: SurfaceHolder) = applyRefreshRate()
-                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
+                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = applyRefreshRate()
                 override fun surfaceDestroyed(holder: SurfaceHolder) {}
             })
         }
         val surface = view.holder.surface
-        if (surface.isValid) surface.setFrameRate(want?.refreshRate ?: 0f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
+        if (!surface.isValid) return
+        if (want != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                surface.setFrameRate(
+                    want.refreshRate,
+                    Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                    Surface.CHANGE_FRAME_RATE_ALWAYS,
+                )
+            } else {
+                surface.setFrameRate(want.refreshRate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+            }
+        } else {
+            when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> surface.clearFrameRate()
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> surface.setFrameRate(
+                    0f,
+                    Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
+                    Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS,
+                )
+                else -> surface.setFrameRate(0f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
+            }
+        }
     }
 
     private fun maxDisplayMode(): Display.Mode? {
-        @Suppress("DEPRECATION")
-        val display = windowManager.defaultDisplay
+        val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            this.display ?: @Suppress("DEPRECATION") windowManager.defaultDisplay
+        } else {
+            @Suppress("DEPRECATION") windowManager.defaultDisplay
+        }
         val now = display.mode
         val cached = cachedMaxMode
         if (cached != null && display.displayId == cachedDisplayId &&
@@ -179,6 +237,7 @@ class MainActivity : FlutterActivity() {
         val best = display.supportedModes
             .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
             .maxByOrNull { it.refreshRate }
+            ?: display.supportedModes.maxByOrNull { it.refreshRate }
         cachedDisplayId = display.displayId
         cachedWidth = now.physicalWidth
         cachedHeight = now.physicalHeight
@@ -190,6 +249,7 @@ class MainActivity : FlutterActivity() {
     private var cachedDisplayId: Int = Display.INVALID_DISPLAY
     private var cachedWidth: Int = 0
     private var cachedHeight: Int = 0
+    private var pendingSurfaceRetry = false
 
     /** Flutter's SurfaceView, which [applyRefreshRate] also votes on. */
     private var votedView: WeakReference<SurfaceView>? = null
@@ -294,6 +354,7 @@ class MainActivity : FlutterActivity() {
         textActions = null
         votedView = null
         cachedMaxMode = null
+        pendingSurfaceRetry = false
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
